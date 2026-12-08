@@ -35,12 +35,14 @@ IMPORTANT: This firmware and the devices it runs on have been NOT certified for 
 
 ## What It Does (Technical Details)
 
-Time Beacon firmware operates as a **Stratum-1 Reference Clock**. Disciplined by GNSS/GPS and a Pulse-Per-Second (PPS) interrupt, it broadcasts precision time over three wireless protocols:
+Time Beacon firmware operates as a **Stratum-1 Reference Clock**. Disciplined by GNSS/GPS and a Pulse-Per-Second (PPS) interrupt, it provides precision time using these protocols:
 
 1. **Wi-Fi NTP Server**: RFC 5905 NTPv4 / RFC 4330 SNTP server on UDP port 123 (DHCP or static IP, modem sleep, dynamic TX power scaling).
 2. **Bluetooth Low Energy (BLE)**: SIG Current Time Service (CTS `0x1805` / `0x2A2B`, 1/256s precision), Battery Service (BAS `0x180F`), Device Information Service (DIS `0x180A`), and 4-byte power telemetry (`0xFFE0`).
 3. **Meshtastic LoRa Beacons**: Alternating 2-phase time sync (even minutes: LongFast at 906.875 MHz; odd minutes: MediumFast at 913.125 MHz). Broadcasts a 3-packet suite (`POSITION_APP` with privacy fuzzing, `NODEINFO_APP`, and `TELEMETRY_APP`), letting off-grid nodes sync clocks without GPS or internet.
-4. **USB MSC Configuration**: Hold `USER` at boot to mount internal FATFS storage and edit `config.ini` directly without serial drivers.
+4. **NMEA over USB**: Outputs raw NMEA data through a virtual console.
+
+Configuration is done via text file using USB mass storage (flash drive) emulation.
 
 ---
 
@@ -57,27 +59,27 @@ NOTE: This has has been tested on real hardware only with Tracker v1.1 so far. I
 
 ## Installation & Quick Start
 
-### Option A: Web Flasher (No Developer Tools Required)
-Install Time Beacon directly from your browser in under 60 seconds using Web Serial (requires **Google Chrome**, **Microsoft Edge**, or Opera on desktop):
+### Using Web Flasher (no developer tools)
+Install Time Beacon directly from your browser using Web Serial (requires **Google Chrome**, **Microsoft Edge**, or Opera on desktop):
 
 👉 **[Launch Time Beacon Web Installer](https://charlesterrell.github.io/time-beacon/)**
 
-1. Connect your Heltec Tracker to your PC with a USB-C data cable.
+1. Connect ESP32 board to your PC with a USB-C data cable.
 2. Select your board version from the dropdown (**Tracker v1.1** or **Tracker v2**).
 3. Click **Connect & Install** and choose the serial port.
 
 ---
 
-### Option B: Pre-Compiled Binaries (Single-File Flash)
+### Installing Pre-Compiled Binaries (single-file flash)
 Pre-merged firmware binaries are published for every build under **[GitHub Releases](https://github.com/CharlesTerrell/time-beacon/releases)**:
 
-- **`time-beacon-heltec-wireless-tracker-<version>.<build_id>.factory.bin`**: Heltec Wireless Tracker v1.1 (TFT 80x160, active 1PPS, direct SX1262)
-- **`time-beacon-heltec-wireless-tracker-v2-<version>.<build_id>.factory.bin`**: Heltec Wireless Tracker v2 (TFT 80x160, active 1PPS, FEM PA)
+- **`time-beacon-heltec-wireless-tracker-<version>.<build_id>.factory.bin`**: Heltec Wireless Tracker v1.1
+- **`time-beacon-heltec-wireless-tracker-v2-<version>.<build_id>.factory.bin`**: Heltec Wireless Tracker v2
 - Unmerged application binaries (`.bin`) are also attached for standalone OTA flashing.
 
 Each `.factory.bin` file contains the complete image (bootloader, partition table, and application merged together). Flash it to offset `0x0`:
 
-- **Via [Espressif Online Flasher](https://espressif.github.io/esptool-js/)**: Connect in Chrome, add the `.factory.bin` at address `0x0`, and click **Program**.
+- **Using [Espressif Online Flasher](https://espressif.github.io/esptool-js/)**: Connect in Chrome, add the `.factory.bin` at address `0x0`, and click **Program**.
 - **Via `esptool` CLI**:
   ```bash
   esptool.py --chip esp32s3 -p /dev/ttyACM0 -b 460800 write_flash 0x0 time-beacon-heltec-wireless-tracker-*.factory.bin
@@ -85,10 +87,12 @@ Each `.factory.bin` file contains the complete image (bootloader, partition tabl
 
 ---
 
-### Option C: Build from Source (Developers)
+### Building From Source (for developers)
+
+**NOTE**: Building from source should work in most unix-like environments, but it was developed and tested on Linux - specifically the latest Ubuntu. Please report success/failure if you try it with a different OS or toolchain.
 
 #### 1. Prerequisites
-- Linux / macOS development environment
+- Linux (or similar) development environment
 - ESP-IDF **v5.x** or **v6.x**
 - Standard tools: Python 3, `git`, `cmake`, `ninja`
 
@@ -141,7 +145,7 @@ idf.py -B build_v1 monitor
 
 ## Configuration (`config.ini`)
 
-Hold **USER / PRG** during the 2.5-second boot prompt to mount the device as a USB drive. Edit `config.ini`, then eject or press PRG to reboot with updated settings:
+Press **USER** button during the 2.5-second boot prompt to mount the device as a USB drive. Edit `config.ini`, then eject and press USER again to reboot with updated settings:
 
 ```ini
 [device]
@@ -154,7 +158,7 @@ usb_nmea_output = false       ; Stream raw NMEA sentences over USB console inste
 
 [services]
 wifi = true                   ; Enable Wi-Fi network connection
-ntp = true                    ; Enable Stratum-1 UDP NTP server on port 123
+ntp = true                    ; Enable NTP server on port 123
 bluetooth = true              ; Enable BLE Current Time Service (CTS 0x1805)
 meshtastic = false            ; Enable LoRa Meshtastic POSITION & TELEMETRY broadcasts
 position_precision = 18       ; Meshtastic position precision (18 = ~90m fuzzy privacy, 32 = exact)
@@ -182,7 +186,7 @@ dns = 1.1.1.1                 ; Static DNS server
 
 For alternative section and key aliases accepted by the parser, see [Boot Selector & Operating Modes](docs/plan/boot_selector.md).
 
-### Runtime Gestures
+### Runtime **USER** Button
 - **Short Press (Screen Sleeping)**: Wakes backlight.
 - **Short Press (Screen Awake)**: Toggles display orientation 180° and saves state.
 
@@ -232,8 +236,16 @@ Design specifications and wire formats in [`docs/plan/`](docs/plan/):
 
 ---
 
+## Radio and Network Regulations
+
+This firmware is intended to be legal for use without any special radio licenses on supported hardware in most parts of the United States of America. The developer is not a lawyer, but is familiar with radio licensing in general. Legal status might be different in certain highly regulated places, in other countries, and on different hardware. Please check your local regulations and adjust config settings before enabling any radio transmission features. Make sure the circuit board you intend to use operates on bands approved for your region. Try to avoid disrupting other radio spectrum users. Ask permission from your local network's admin staff before enabling Wi-Fi.
+
+Meshtastic telemetry does not currently support amateur radio mode. Future amateur radio mode support is possible if there's enough interest, but would include call sign and no-encryption requirements.
+
+---
+
 ## AI Disclosure
 
-This project is also a personal experiment in AI-assisted software development. Project design was a collaboration between the human and Google Gemini 3.8 Flash. Qwen 2.5 Coder running on a local server generated C code from a generated task list. Then Gemini and the human worked closely together for hardware testing and adding new features. Most (but not all) of the documentation came from Gemini as well. In particular, the extremely detailed technical docs were summarized by AI, but the narrative prose is mostly human.
+This project is also a personal experiment in AI-assisted software development. Project design was a collaboration between a human software developer and Google Gemini. Qwen 2.5 Coder running on a local server generated C code from a generated task list. Then Gemini and the human worked closely together for hardware testing and adding new features. Most of the detailed technical docs were summarized by Gemini. The human edited for clarity and wrote narrative/prose sections.
 
-Contributions are welcome; however, automated spam is not. Any submissions must have a responsible human who is accountable for quality and 3rd party license compliance. 
+Contributions are welcome; however, automated spam is not. Any submissions must have a responsible human who is accountable for quality and 3rd party license compliance.
