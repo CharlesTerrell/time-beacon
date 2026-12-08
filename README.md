@@ -253,9 +253,13 @@ Design specifications and wire formats in [`docs/plan/`](docs/plan/):
 
 ## Radio and Network Regulations
 
-This firmware is intended to be legal for use without any special radio licenses on supported hardware in most parts of the United States of America. The developer is not a lawyer, but is familiar with radio licensing in general. Legal status might be different in certain highly regulated places, in other countries, and on different hardware. Please check your local regulations and adjust config settings before enabling any radio transmission features. Make sure the circuit board you intend to use operates on bands approved for your region. Try to avoid disrupting other radio spectrum users. Ask permission from your local network's admin staff before enabling Wi-Fi.
+This firmware is intended to be used without any special radio licenses on supported hardware in most parts of the United States of America. The developer is not a lawyer, but is familiar with radio licensing in general. Legal status might be different in certain highly regulated places, in other countries, and on different hardware.
 
-Meshtastic telemetry does not currently support amateur radio mode. Future amateur radio mode support is possible if there's enough interest, but would include call sign and no-encryption requirements.
+Check local regulations before enabling LoRa, Wi-Fi, or anything else that emits radio signals. Make sure the circuit board you intend to use operates on frequency bands approved for your region. If you receive complaints about your use of radio spectrum, disable the relevant features immediately and verify config.ini settings. File a bug report if it still causes disruption with correct settings. Try to include enough info to replicate the problem.
+
+Ask permission from your network's admin staff before enabling Wi-Fi.
+
+Meshtastic telemetry does not currently support amateur radio mode. Future amateur radio support is possible if there's interest, but it would add call sign and no-encryption requirements.
 
 ---
 
