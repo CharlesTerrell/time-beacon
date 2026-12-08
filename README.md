@@ -149,46 +149,61 @@ Press **USER** button during the 2.5-second boot prompt to mount the device as a
 
 ```ini
 [device]
-node_name = TimeBeacon        ; Advertised BLE and Meshtastic name (max 32 chars)
-country = US                  ; Regulatory ISO country code (WiFi channels & default LoRa freq)
-led_peak_percent = 50         ; Peak brightness of status LED breathing pulse (0-100%)
-enable_pps = true             ; Hardware 1PPS discipline (true = < 1us accuracy, false = NMEA)
-nmea_offset_ms = 60           ; Software NMEA delay offset in ms when 1PPS absent/disabled
-usb_nmea_output = false       ; Stream raw NMEA sentences over USB console instead of logs
+# Advertised BLE and Meshtastic node name (max 32 chars):
+node_name = TimeBeacon
 
-[services]
-wifi = true                   ; Enable Wi-Fi network connection
-ntp = true                    ; Enable NTP server on port 123
-bluetooth = true              ; Enable BLE Current Time Service (CTS 0x1805)
-meshtastic = false            ; Enable LoRa Meshtastic POSITION & TELEMETRY broadcasts
-position_precision = 18       ; Meshtastic position precision (18 = ~90m fuzzy privacy, 32 = exact)
-ble_battery = true            ; Standard BLE Battery Service (BAS 0x180F) telemetry
-lora_power = true             ; LoRa power telemetry broadcast (battery % & voltage)
+# Regulatory ISO country code (Wi-Fi channels & default LoRa frequency):
+# country = US
 
-[lora]
-lora_freq = 906875000         ; LoRa carrier frequency in Hz (default: regional plan for country)
-tx_power = 22                 ; LoRa RF transmit power in dBm (0 to 22 dBm)
+# Rotate display 180 degrees (true/false):
+# display_flip = false
 
-[display]
-flip = false                  ; Invert display 180 degrees
+# Status LED breathing peak brightness during display sleep (0 to 100):
+# led_peak_percent = 50
+
+# Stream raw NMEA sentences over USB console instead of logs (true/false):
+# usb_nmea_output = false
 
 [wifi]
-ssid = MyNetwork              ; 2.4 GHz Wi-Fi network SSID
-password = SecretKey          ; Wi-Fi WPA2/WPA3 passphrase
+# Enable 2.4 GHz Wi-Fi and Stratum-1 UDP NTP server on port 123 (true/false):
+# enabled = true
 
-[network]
-dhcp = false                  ; true = dynamic IP from router; false = static IP below (default)
-ip = 192.168.1.200            ; Static IP address (active when dhcp = false)
-gateway = 192.168.1.1         ; Static gateway
-netmask = 255.255.255.0       ; Static subnet mask
-dns = 1.1.1.1                 ; Static DNS server
+# Wi-Fi credentials:
+ssid = MyNetwork
+password = SecretKey
+
+# Set dhcp = true for dynamic IP from router, or false to use static IP below:
+dhcp = true
+
+# Static IP settings (active only when dhcp = false):
+# ip = 192.168.1.200
+# gateway = 192.168.1.1
+# netmask = 255.255.255.0
+# dns = 1.1.1.1
+
+[ble]
+# Enable BLE Current Time (CTS 0x1805) and Battery (BAS 0x180F) services (true/false):
+# enabled = true
+
+[meshtastic]
+# Enable LoRa Meshtastic time, position, and battery telemetry beacons (true/false):
+# enabled = false
+
+# LoRa RF transmit power in dBm (0 to 22 dBm):
+# tx_power = 22
+
+# Location precision in bits (18 = ~90m fuzzy privacy, 32 = exact GPS):
+# position_precision = 18
+
+# Optional LoRa carrier frequency override in Hz (commented = auto from country):
+# freq = 906875000
 ```
 
-For alternative section and key aliases accepted by the parser, see [Boot Selector & Operating Modes](docs/plan/boot_selector.md).
+See [Boot Selector & Operating Modes](docs/plan/boot_selector.md) for accepted boolean values and boot mode details.
 
 ### Runtime **USER** Button
 - **Short Press (Screen Sleeping)**: Wakes backlight.
-- **Short Press (Screen Awake)**: Toggles display orientation 180° for the current session (to persist across reboots, set `flip = true` under `[display]` in `config.ini`).
+- **Short Press (Screen Awake)**: Toggles display orientation 180° for the current session (to persist across reboots, set `display_flip = true` under `[device]` in `config.ini`).
 
 ---
 

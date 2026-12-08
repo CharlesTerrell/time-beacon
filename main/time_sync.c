@@ -29,14 +29,7 @@ esp_err_t time_sync_init(void) {
         return ESP_ERR_NO_MEM;
     }
 
-    const app_config_t *cfg = config_mgr_get();
-    if (cfg && !cfg->enable_pps) {
-        ESP_LOGI(TAG, "Hardware 1PPS disabled by configuration; using software NMEA discipline");
-        ESP_LOGI(TAG, "Time sync module initialized");
-        return ESP_OK;
-    }
-
-    // Configure 1PPS GPIO interrupt
+    // Configure 1PPS GPIO interrupt (auto-falls back to NMEA if no pulse arrives)
     gpio_config_t io_conf = {
         .pin_bit_mask = (1ULL << PIN_GNSS_PPS),
         .mode = GPIO_MODE_INPUT,
@@ -101,19 +94,16 @@ void time_sync_update_gnss(const nmea_time_t *time_data, int64_t anchor_esp_time
 
     struct timeval tv;
     bool using_pps = false;
-    const app_config_t *cfg = config_mgr_get();
-    bool pps_enabled = (!cfg || cfg->enable_pps);
 
     // Check if 1PPS pulse is actively arriving (< 1.5s old and within reasonable phase)
-    if (pps_enabled && last_pps_us > 0 && pps_age_us >= 0 && pps_age_us < 1500000LL) {
+    if (last_pps_us > 0 && pps_age_us >= 0 && pps_age_us < 1500000LL) {
         // Precise discipline to hardware 1PPS rising edge
         tv.tv_sec = epoch_sec + (time_t)(pps_age_us / 1000000LL);
         tv.tv_usec = (suseconds_t)(pps_age_us % 1000000LL);
         using_pps = true;
     } else {
-        // Fallback: Software NMEA delay compensation
-        int64_t offset_us = cfg ? ((int64_t)cfg->nmea_offset_ms * 1000LL) : 60000LL;
-        int64_t elapsed_us = (now_us - anchor_esp_time_us) + offset_us;
+        // Fallback: Software NMEA delay compensation (60 ms default)
+        int64_t elapsed_us = (now_us - anchor_esp_time_us) + 60000LL;
         if (elapsed_us < 0) elapsed_us = 0;
 
         tv.tv_sec = epoch_sec + (time_t)(elapsed_us / 1000000LL);

@@ -423,15 +423,10 @@ static void test_time_sync_pps_and_offset(void) {
     TEST_ASSERT(comp_sec == pps_sec, "Compensated second matches PPS ground truth");
     TEST_ASSERT(comp_usec == pps_usec, "Compensated microsecond matches PPS ground truth (zero offset)");
 
-    // Case 3: Forced Software Fallback via enable_pps = false
-    bool enable_pps_cfg = false;
-    bool using_pps = false;
-    if (enable_pps_cfg && last_pps_us > 0 && pps_age_us >= 0 && pps_age_us < 1500000LL) {
-        using_pps = true;
-    } else {
-        using_pps = false;
-    }
-    TEST_ASSERT(!using_pps, "Forced NMEA fallback: using_pps is false when enable_pps is false");
+    // Case 3: Automatic Software Fallback when 1PPS pulse is stale (> 1.5s old)
+    int64_t stale_pps_age_us = 2000000LL;
+    bool using_pps = (last_pps_us > 0 && stale_pps_age_us >= 0 && stale_pps_age_us < 1500000LL);
+    TEST_ASSERT(!using_pps, "Auto NMEA fallback: using_pps is false when 1PPS pulse is stale");
 
     // Case 4: NTP Ref IDs
     uint32_t ref_id_gps = 0x47505300; // "GPS\0"
@@ -478,18 +473,21 @@ static void test_config_ini_commented_defaults(void) {
         "[device]\n"
         "node_name = Custom-Node\n"
         "# led_peak_percent = 20\n"
-        "# enable_pps = false\n"
-        "# nmea_offset_ms = 85\n"
-        "[services]\n"
-        "# ntp = false\n"
-        "wifi = true\n";
+        "# display_flip = true\n"
+        "[wifi]\n"
+        "enabled = true\n"
+        "# dhcp = false\n"
+        "[ble]\n"
+        "# enabled = false\n"
+        "[meshtastic]\n"
+        "# position_precision = 32\n";
 
     char node_name[33] = "TimeBeacon";
     uint8_t led_peak_percent = 50;
-    bool enable_pps = true;
-    int16_t nmea_offset_ms = 60;
-    bool enable_ntp = true;
+    bool display_flip = false;
     bool enable_wifi = false;
+    bool use_dhcp = true;
+    bool enable_ble = true;
     uint8_t position_precision = 18;
 
     char buf[256];
@@ -526,31 +524,33 @@ static void test_config_ini_commented_defaults(void) {
         if (strcmp(current_section, "device") == 0) {
             if (strcmp(key, "node_name") == 0) snprintf(node_name, sizeof(node_name), "%s", val);
             if (strcmp(key, "led_peak_percent") == 0) led_peak_percent = (uint8_t)atoi(val);
-            if (strcmp(key, "enable_pps") == 0) enable_pps = (strcmp(val, "true") == 0);
-            if (strcmp(key, "nmea_offset_ms") == 0) nmea_offset_ms = (int16_t)atoi(val);
-        } else if (strcmp(current_section, "services") == 0) {
-            if (strcmp(key, "ntp") == 0) enable_ntp = (strcmp(val, "true") == 0);
-            if (strcmp(key, "wifi") == 0) enable_wifi = (strcmp(val, "true") == 0);
+            if (strcmp(key, "display_flip") == 0) display_flip = (strcmp(val, "true") == 0);
+        } else if (strcmp(current_section, "wifi") == 0) {
+            if (strcmp(key, "enabled") == 0) enable_wifi = (strcmp(val, "true") == 0);
+            if (strcmp(key, "dhcp") == 0) use_dhcp = (strcmp(val, "true") == 0);
+        } else if (strcmp(current_section, "ble") == 0) {
+            if (strcmp(key, "enabled") == 0) enable_ble = (strcmp(val, "true") == 0);
+        } else if (strcmp(current_section, "meshtastic") == 0) {
             if (strcmp(key, "position_precision") == 0) position_precision = (uint8_t)atoi(val);
         }
     }
 
     TEST_ASSERT(strcmp(node_name, "Custom-Node") == 0, "Uncommented node_name applied");
     TEST_ASSERT(led_peak_percent == 50, "Commented led_peak_percent preserves default (50)");
-    TEST_ASSERT(enable_pps == true, "Commented enable_pps preserves default (true)");
-    TEST_ASSERT(nmea_offset_ms == 60, "Commented nmea_offset_ms preserves default (60)");
-    TEST_ASSERT(enable_ntp == true, "Commented ntp preserves default (true)");
-    TEST_ASSERT(enable_wifi == true, "Uncommented wifi applied (true)");
-    TEST_ASSERT(position_precision == 18, "Commented position_precision preserves default (18)");
+    TEST_ASSERT(display_flip == false, "Commented display_flip preserves default (false)");
+    TEST_ASSERT(enable_wifi == true, "Uncommented [wifi] enabled applied (true)");
+    TEST_ASSERT(use_dhcp == true, "Commented [wifi] dhcp preserves default (true)");
+    TEST_ASSERT(enable_ble == true, "Commented [ble] enabled preserves default (true)");
+    TEST_ASSERT(position_precision == 18, "Commented [meshtastic] position_precision preserves default (18)");
 }
 
 static void test_config_ini_lora_freq_and_country_aliases(void) {
-    // Case 1: country in [device] auto-derives LoRa frequency when lora_freq is commented out
+    // Case 1: country in [device] auto-derives LoRa frequency when [meshtastic] freq is commented out
     const char *ini_device_country =
         "[device]\n"
         "country = EU\n"
-        "[lora]\n"
-        "# lora_freq = 906875000\n";
+        "[meshtastic]\n"
+        "# freq = 906875000\n";
 
     char country[4] = "US";
     uint32_t lora_freq = get_default_lora_freq_by_country(country);
@@ -587,13 +587,13 @@ static void test_config_ini_lora_freq_and_country_aliases(void) {
         char *val = eq + 1;
         while (*val == ' ') val++;
 
-        if (strcmp(current_section, "device") == 0 || strcmp(current_section, "regulatory") == 0) {
+        if (strcmp(current_section, "device") == 0) {
             if (strcmp(key, "country") == 0) {
                 snprintf(country, sizeof(country), "%s", val);
                 if (!explicit_freq) lora_freq = get_default_lora_freq_by_country(country);
             }
-        } else if (strcmp(current_section, "lora") == 0) {
-            if (strcmp(key, "lora_freq") == 0 || strcmp(key, "frequency") == 0) {
+        } else if (strcmp(current_section, "meshtastic") == 0) {
+            if (strcmp(key, "freq") == 0) {
                 lora_freq = (uint32_t)strtoul(val, NULL, 10);
                 explicit_freq = true;
             }
@@ -601,14 +601,14 @@ static void test_config_ini_lora_freq_and_country_aliases(void) {
     }
 
     TEST_ASSERT(strcmp(country, "EU") == 0, "Country set to EU under [device]");
-    TEST_ASSERT(lora_freq == 869525000, "Commented lora_freq auto-derives 869.525 MHz for EU");
+    TEST_ASSERT(lora_freq == 869525000, "Commented [meshtastic] freq auto-derives 869.525 MHz for EU");
 
-    // Case 2: explicit lora_freq overrides country default
+    // Case 2: explicit [meshtastic] freq overrides country default
     const char *ini_explicit_freq =
         "[device]\n"
         "country = US\n"
-        "[lora]\n"
-        "lora_freq = 915000000\n";
+        "[meshtastic]\n"
+        "freq = 915000000\n";
 
     strcpy(country, "US");
     lora_freq = get_default_lora_freq_by_country(country);
@@ -648,15 +648,15 @@ static void test_config_ini_lora_freq_and_country_aliases(void) {
                 snprintf(country, sizeof(country), "%s", val);
                 if (!explicit_freq) lora_freq = get_default_lora_freq_by_country(country);
             }
-        } else if (strcmp(current_section, "lora") == 0) {
-            if (strcmp(key, "lora_freq") == 0 || strcmp(key, "frequency") == 0) {
+        } else if (strcmp(current_section, "meshtastic") == 0) {
+            if (strcmp(key, "freq") == 0) {
                 lora_freq = (uint32_t)strtoul(val, NULL, 10);
                 explicit_freq = true;
             }
         }
     }
 
-    TEST_ASSERT(lora_freq == 915000000, "Explicit lora_freq sets custom frequency 915.000 MHz");
+    TEST_ASSERT(lora_freq == 915000000, "Explicit [meshtastic] freq sets custom frequency 915.000 MHz");
 }
 
 /* ========================================================================= */

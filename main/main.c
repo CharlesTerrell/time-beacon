@@ -67,22 +67,13 @@ void app_main(void) {
     ESP_ERROR_CHECK(time_sync_init());
     ESP_ERROR_CHECK(gnss_task_start());
 
-    // Wi-Fi service
+    // Wi-Fi & NTP server service
     if (cfg->enable_wifi) {
-        ESP_LOGI(TAG, "Starting Wi-Fi service...");
+        ESP_LOGI(TAG, "Starting Wi-Fi and NTP server services...");
         ESP_ERROR_CHECK(wifi_manager_init(cfg));
-    } else {
-        ESP_LOGI(TAG, "Wi-Fi service is disabled in config");
-    }
-
-    // NTP server service
-    if (cfg->enable_wifi && cfg->enable_ntp) {
-        ESP_LOGI(TAG, "Starting NTP server service...");
         ESP_ERROR_CHECK(ntp_server_start());
-    } else if (!cfg->enable_wifi) {
-        ESP_LOGI(TAG, "NTP server service disabled (requires Wi-Fi)");
     } else {
-        ESP_LOGI(TAG, "NTP server service is disabled in config");
+        ESP_LOGI(TAG, "Wi-Fi and NTP server services disabled in config");
     }
 
     // BLE CTS service

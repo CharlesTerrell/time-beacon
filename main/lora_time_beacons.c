@@ -341,19 +341,17 @@ static void send_meshtastic_burst(const app_config_t *cfg, bool is_long_fast) {
     }
 
     // 3. Telemetry packet (battery / power status)
-    if (cfg->enable_lora_power) {
-        vTaskDelay(pdMS_TO_TICKS(500));
-        power_status_t pwr;
-        power_mgr_get_status(&pwr);
-        len = build_meshtastic_telemetry_packet(s_tx_buf, now_sec, &pwr, is_long_fast);
-        err = sx1262_transmit(s_tx_buf, len, 3000);
-        if (err == ESP_OK) {
-            s_beacon_count++;
-            ESP_LOGI(TAG, "Sent %s burst [3/3 Telem] (SF%u, %luHz, %uB)",
-                     mode_name, sf, (unsigned long)freq, len);
-        } else {
-            ESP_LOGW(TAG, "Failed %s burst [3/3 Telem]: %s", mode_name, esp_err_to_name(err));
-        }
+    vTaskDelay(pdMS_TO_TICKS(500));
+    power_status_t pwr;
+    power_mgr_get_status(&pwr);
+    len = build_meshtastic_telemetry_packet(s_tx_buf, now_sec, &pwr, is_long_fast);
+    err = sx1262_transmit(s_tx_buf, len, 3000);
+    if (err == ESP_OK) {
+        s_beacon_count++;
+        ESP_LOGI(TAG, "Sent %s burst [3/3 Telem] (SF%u, %luHz, %uB)",
+                 mode_name, sf, (unsigned long)freq, len);
+    } else {
+        ESP_LOGW(TAG, "Failed %s burst [3/3 Telem]: %s", mode_name, esp_err_to_name(err));
     }
 
     strncpy(s_last_mode, is_long_fast ? "MESH-LF" : "MESH-MF", sizeof(s_last_mode) - 1);

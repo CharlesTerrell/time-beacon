@@ -123,15 +123,11 @@ static void ble_cts_advertise(void) {
     fields.name_len = strlen(s_device_name);
     fields.name_is_complete = 1;
 
-    const app_config_t *cfg = config_mgr_get();
     ble_uuid16_t adv_uuids[2];
-    uint8_t num_uuids = 0;
-    adv_uuids[num_uuids++] = (ble_uuid16_t)BLE_UUID16_INIT(BLE_SVC_CTS_UUID16);
-    if (cfg && cfg->enable_ble_battery) {
-        adv_uuids[num_uuids++] = (ble_uuid16_t)BLE_UUID16_INIT(BLE_SVC_BAS_UUID16);
-    }
+    adv_uuids[0] = (ble_uuid16_t)BLE_UUID16_INIT(BLE_SVC_CTS_UUID16);
+    adv_uuids[1] = (ble_uuid16_t)BLE_UUID16_INIT(BLE_SVC_BAS_UUID16);
     fields.uuids16 = adv_uuids;
-    fields.num_uuids16 = num_uuids;
+    fields.num_uuids16 = 2;
     fields.uuids16_is_complete = 1;
 
     int rc = ble_gap_adv_set_fields(&fields);
@@ -285,16 +281,13 @@ esp_err_t ble_cts_service_start(const char *device_name) {
     ble_svc_cts_init(cts_cfg);
 
     // Battery Service (BAS) & Power Telemetry Characteristic
-    const app_config_t *cfg = config_mgr_get();
-    if (cfg && cfg->enable_ble_battery) {
-        ble_svc_bas_init();
-        ble_gatts_count_cfg(s_custom_pwr_svcs);
-        int pwr_rc = ble_gatts_add_svcs(s_custom_pwr_svcs);
-        if (pwr_rc != 0) {
-            ESP_LOGW(TAG, "Failed to register power telemetry service: %d", pwr_rc);
-        } else {
-            ESP_LOGI(TAG, "BLE Battery Service (BAS 0x180F) & Power Telemetry (0xFFE0) enabled");
-        }
+    ble_svc_bas_init();
+    ble_gatts_count_cfg(s_custom_pwr_svcs);
+    int pwr_rc = ble_gatts_add_svcs(s_custom_pwr_svcs);
+    if (pwr_rc != 0) {
+        ESP_LOGW(TAG, "Failed to register power telemetry service: %d", pwr_rc);
+    } else {
+        ESP_LOGI(TAG, "BLE Battery Service (BAS 0x180F) & Power Telemetry (0xFFE0) enabled");
     }
 
     int rc = ble_svc_gap_device_name_set(s_device_name);
@@ -323,12 +316,9 @@ void ble_cts_service_update_power(uint8_t percentage, uint16_t voltage_mv, bool 
     s_pwr_data.voltage_mv = voltage_mv;
     s_pwr_data.usb_connected = usb_connected ? 1 : 0;
 
-    const app_config_t *cfg = config_mgr_get();
-    if (cfg && cfg->enable_ble_battery) {
-        ble_svc_bas_battery_level_set(percentage);
-        if (s_connected && s_pwr_val_handle != 0) {
-            ble_gatts_chr_updated(s_pwr_val_handle);
-        }
+    ble_svc_bas_battery_level_set(percentage);
+    if (s_connected && s_pwr_val_handle != 0) {
+        ble_gatts_chr_updated(s_pwr_val_handle);
     }
 }
 
