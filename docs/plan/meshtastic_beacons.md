@@ -7,10 +7,10 @@ The Meshtastic beacon subsystem broadcasts over-the-air Stratum-1 time synchroni
 
 ## Radio Parameters & Multi-Preset Rotation
 
-The beacon rotates transmissions on minute boundaries across two primary Meshtastic channel presets:
+The beacon alternates every 60-second cycle across two primary Meshtastic channel presets:
 
-### 1. LongFast (Default Mesh Preset - Even Minutes)
-- **Frequency**: `906.875 MHz` (US915 Channel Slot 20; configurable via `freq_hz`)
+### 1. LongFast (Default Mesh Preset - Even Cycles)
+- **Frequency**: `906.875 MHz` (US915 Channel Slot 20; regional default from `[device] country` or overridden via `[meshtastic] freq`)
 - **Bandwidth**: `250 kHz` (`SX1262_BW_250_KHZ`)
 - **Spreading Factor**: `SF11`
 - **Coding Rate**: `4/5` (`SX1262_CR_4_5`)
@@ -18,8 +18,8 @@ The beacon rotates transmissions on minute boundaries across two primary Meshtas
 - **Sync Word**: `0x2B44` (Meshtastic standard public sync word)
 - **Channel XOR Hash**: `0x08` (Default "LongFast" channel hash)
 
-### 2. MediumFast (High-Throughput Preset - Odd Minutes)
-- **Frequency**: `913.125 MHz` (US915 Channel Slot 45)
+### 2. MediumFast (High-Throughput Preset - Odd Cycles)
+- **Frequency**: `913.125 MHz` on US915 (Channel Slot 45; uses configured `freq` on other regional plans)
 - **Bandwidth**: `250 kHz` (`SX1262_BW_250_KHZ`)
 - **Spreading Factor**: `SF9`
 - **Coding Rate**: `4/5` (`SX1262_CR_4_5`)
@@ -29,10 +29,10 @@ The beacon rotates transmissions on minute boundaries across two primary Meshtas
 
 ### 3. Rotation Schedule
 - **Startup**: Sends a staggered beacon pulse shortly after boot to verify transceiver health.
-- **Runtime Loop**:
-  - **Even minutes (0, 2, 4, ...)**: SX1262 tunes to 906.875 MHz / SF11 (LongFast).
-  - **Odd minutes (1, 3, 5, ...)**: SX1262 tunes to 913.125 MHz / SF9 (MediumFast).
-- **Transmit Power**: +22 dBm (160 mW). Short duration emissions (< 100 ms) maintain negligible average current draw. High-power boards (Tracker v2, WiFi LoRa 32 V4) gate the external Front-End Module (FEM PA) via `PIN_PA_CSD`.
+- **Runtime Loop (60s cadence from boot)**:
+  - **Even cycles (0, 2, 4, ...)**: SX1262 tunes to 906.875 MHz (US915) / SF11 (LongFast).
+  - **Odd cycles (1, 3, 5, ...)**: SX1262 tunes to 913.125 MHz (US915) / SF9 (MediumFast).
+- **Transmit Power**: Configurable `0–22 dBm` via `[meshtastic] tx_power` (default `+22 dBm` / 160 mW). Short duration emissions (< 100 ms) maintain negligible average current draw. Tracker v2 (`CONFIG_BOARD_HELTEC_V2`) gates the external Front-End Module (FEM PA) via `PIN_PA_CSD` and `PIN_PA_CPS`.
 
 ---
 
@@ -60,7 +60,7 @@ Packets adhere to Meshtastic Protobuf wire format and encryption standards:
 
 ## Broadcasted Message Suite
 
-During each beacon period, the service broadcasts up to three coordinated Protobuf packets:
+During each beacon period, the service broadcasts three coordinated Protobuf packets:
 
 ### 1. Position & Time Packet (`POSITION_APP`, PortNum 3)
 Contains precision Stratum-1 time and geographic coordinates:
@@ -69,7 +69,7 @@ Contains precision Stratum-1 time and geographic coordinates:
 - `location_source`: `LOC_INTERNAL` (`2`)
 - `altitude_source`: `ALT_INTERNAL` (`2`)
 - `latitude_i` / `longitude_i`: Signed 32-bit integers (degrees × 10⁷).
-  - Configurable fuzzing mask (`position_precision` in `config.ini`, default 18 bits ≈ 1.5 km privacy circle; 32 bits = raw precision).
+  - Configurable fuzzing mask (`[meshtastic] position_precision` in `config.ini`, default 18 bits ≈ 90 m privacy radius; 32 bits = raw precision).
 - `altitude`: Altitude in meters above sea level (int32).
 - `precision_bits`: Precision bit count (`0xB8 0x01 <prec>`).
 

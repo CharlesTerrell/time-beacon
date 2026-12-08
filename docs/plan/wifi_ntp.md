@@ -13,9 +13,9 @@ The Wi-Fi interface operates as an 802.11 b/g/n Station (`WIFI_MODE_STA`) connec
 Configured under the `[wifi]` block:
 - **SSID / Password**: WPA2/WPA3 credentials.
 - **Addressing**:
-  - **DHCP Client Mode (Default)**: Automatically negotiates IP, netmask, gateway, and DNS servers.
-  - **Static IP Mode**: Enforced when `use_static_ip = true`, configuring `static_ip`, `static_gw`, `static_netmask`, and `static_dns`.
-- **Regulatory Domain**: Configures two-letter country code (e.g. `country_code = US`) via `esp_wifi_set_country_code()`.
+  - **DHCP Client Mode (Default)**: Automatically negotiates IP, netmask, gateway, and DNS servers (`dhcp = true`).
+  - **Static IP Mode**: Enforced when `dhcp = false`, configuring `ip`, `gateway`, `netmask`, and `dns`.
+- **Regulatory Domain**: Configures two-letter country code from `[device] country` (e.g. `country = US`) via `esp_wifi_set_country_code()`.
 
 ### 2. Wi-Fi Power Management & Dynamic RF Scaling
 High-power Wi-Fi RF transmissions can draw 300–400 mA peaks, which risks sagging power rails and triggering brownouts when simultaneous battery charging (~500 mA) is active. The driver implements multi-tiered power protection (detailed in [Power Management](power_management.md)):
@@ -32,15 +32,15 @@ High-power Wi-Fi RF transmissions can draw 300–400 mA peaks, which risks saggi
 ## NTP Packet Engine & Precision Timing
 
 - **Port**: UDP 123
-- **Socket**: Non-blocking Berkeley UDP socket bound to `INADDR_ANY` with FreeRTOS worker task.
+- **Socket**: Blocking Berkeley UDP socket bound to `INADDR_ANY` with 1000 ms `SO_RCVTIMEO` timeout in a dedicated FreeRTOS worker task.
 - **Packet Wire Format (48 bytes, RFC 5905)**:
-  - Byte 0: `LI = 0` (No leap warning), `VN = 4` (NTPv4), `Mode = 4` (Server response) → `0x24`
-  - Byte 1: `Stratum = 1` (Primary reference clock)
+  - Byte 0: `LI = 0` (locked) or `3` (unsynced), `VN = 4` (NTPv4), `Mode = 4` (Server response)
+  - Byte 1: `Stratum = 1` (Primary reference clock when locked) or `16` (unsynchronized)
   - Byte 2: `Poll` (Echoed from client request)
-  - Byte 3: `Precision = -20` (~1 microsecond resolution)
+  - Byte 3: `Precision = -20` (~1 µs when PPS-locked) or `-16` (~15 µs when NMEA-locked)
   - Bytes 4–7: `Root Delay` (`0`)
-  - Bytes 8–11: `Root Dispersion` (< 1 ms)
-  - Bytes 12–15: `Reference Identifier`: `"GPS "` (`0x47505320`)
+  - Bytes 8–11: `Root Dispersion` (`0x00000010` PPS / `0x00000100` NMEA / `0x00010000` unsynced)
+  - Bytes 12–15: `Reference Identifier`: `"PPS\0"` (`0x50505300`) when PPS-locked, `"GPS\0"` (`0x47505300`) when NMEA-locked, or `"INIT"` (`0x494E4954`) when unsynchronized
   - Bytes 16–23: `Reference Timestamp` (Time of most recent GNSS PPS lock)
   - Bytes 24–31: `Origin Timestamp` (Copied verbatim from client Transmit Timestamp)
   - Bytes 32–39: `Receive Timestamp` (System time at socket ingress)

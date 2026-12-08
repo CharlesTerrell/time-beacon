@@ -1,7 +1,7 @@
 # Display and UI Management Subsystem
 
 ## Overview
-The display subsystem provides real-time visualization of Stratum-1 time synchronization, GNSS fix quality, satellite count, NTP/LoRa packet metrics, BLE connection status, and battery health. It supports both SPI color TFT and I2C monochrome OLED displays across Heltec hardware revisions.
+The display subsystem provides real-time visualization of Stratum-1 time synchronization, GNSS fix quality, satellite count, NTP/LoRa packet metrics, BLE connection status, and battery health. It currently drives the ST7735 SPI color TFT on Heltec Wireless Tracker boards (I2C OLED support for WiFi LoRa 32 V4 is planned).
 
 ---
 
@@ -14,9 +14,8 @@ The display subsystem provides real-time visualization of Stratum-1 time synchro
   - Orientation control via ST7735 `MADCTL` register (`0x36`):
     - `0x68`: Standard landscape orientation (0°).
     - `0xA8`: Inverted landscape orientation (180°).
-- **SSD1306 0.96" I2C Monochrome OLED (128x64)**:
-  - Used on Heltec WiFi LoRa 32 V4 (`BOARD_HAS_OLED_SSD1306 1`).
-  - Driven over I2C: SDA (GPIO 17), SCL (GPIO 18), RST (GPIO 21).
+- **SSD1315 (SSD1306-compatible) 0.96" I2C Monochrome OLED (128x64)** *(Planned)*:
+  - Pinout defined for Heltec WiFi LoRa 32 V4 (`BOARD_HAS_OLED_SSD1306 1`, SDA GPIO 17, SCL GPIO 18, RST GPIO 21); I2C OLED driver not yet implemented in `display.c`.
 
 ### 2. Power Gating & Backlight
 - The display logic and backlight are powered via `PIN_VEXT_CTRL`.
@@ -28,8 +27,8 @@ The display subsystem provides real-time visualization of Stratum-1 time synchro
 
 ### 1. Main Dashboard (80x160 ST7735 Layout)
 - **Line 1 (y=4)**: Header banner displaying node name and Stratum level (e.g. `TIMEBEACON STRATUM 1`).
-- **Line 2 (y=18)**: Wi-Fi status or assigned station IP (e.g. `192.168.1.200` or `DISCONNECTED`).
-- **Line 3 (y=32)**: Satellite count and lock status (e.g. `SAT: 12 [LOCKED]` or `SAT: 03 ACQUIRING`).
+- **Line 2 (y=18)**: Wi-Fi IP (`IP: 192.168.1.200` or `IP: DISCONNECTED`), or LoRa status (`LoRa:MESH-LF [12]`) when Wi-Fi is disabled.
+- **Line 3 (y=32)**: Satellite count and lock status (`SATS: 12 [PPS]`, `SATS: 12 [NMEA]`, or `SATS: 03 [WAIT]`).
 - **Line 4 (y=46)**: UTC timestamp and optional coordinates (e.g. `UTC 18:20:05 37.7 -122.4`).
 - **Line 5 (y=60)**: Telemetry and power status bar:
   - `N:<ntp> L:<lora> [BT] 3.9V*`: USB connected with battery charging (asterisk denotes external power).
@@ -51,9 +50,10 @@ VOLTAGE: 3.32V
 When entering USB Mass Storage mode during boot:
 ```text
 USB CONFIG MODE
+Drive: NTP_CONFIG
 Edit: config.ini
-Eject / Press PRG
-to restart
+Tap USER to exit
+& reboot server
 ```
 
 ---
@@ -66,9 +66,9 @@ The `PIN_USER_BTN` (GPIO 0) dynamically handles screen wake and orientation rota
    - Short button press immediately wakes the backlight and refreshes the dashboard without altering orientation.
 2. **Screen Awake (Backlight On)**:
    - Short button press toggles screen orientation by 180° (`0x68` ↔ `0xA8`).
-   - The new state is stored via `config_mgr_set_display_flip()` so orientation state persists across runtime operations.
+   - The new state is updated in memory via `config_mgr_set_display_flip()` for the current session (not persisted across reboots).
 3. **Configuration Setting**:
-   - `[display] flip = true` in `config.ini` enforces the 180° inverted orientation upon boot.
+   - `[device] display_flip = true` in `config.ini` enforces the 180° inverted orientation upon boot.
 
 ---
 

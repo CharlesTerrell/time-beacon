@@ -223,7 +223,7 @@ See [Boot Selector & Operating Modes](docs/plan/boot_selector.md) for accepted b
 - **Status LED PWM**: Breathing pulse during display sleep (0–100% configurable peak duty); 100 ms flash on critical battery.
 
 ### Resource Footprint (ESP32-S3)
-- **Flash Storage**: **1.16 MiB** (~1,185 KiB) in 3.0 MiB app partition (**38.6% used**).
+- **Flash Storage**: **1.15 MiB** (~1,181 KiB) in 3.0 MiB app partition (**38.5% used**).
 - **Static RAM**: **~185 KiB** total (~68 KiB DRAM + ~117 KiB IRAM).
 - **Remaining Internal SRAM (Link-Time)**: **~165 KiB** (`DIRAM`) remaining before runtime task stacks, Wi-Fi/BLE, and lwIP buffers are allocated (of ~350 KiB linkable SRAM after cache/ROM reservations).
 - **Runtime Memory Discipline**: Zero `malloc` calls in application loops, packet engines, or ISRs (FreeRTOS tasks/drivers allocate at startup; underlying Wi-Fi/lwIP/NimBLE stacks manage their own internal pools).

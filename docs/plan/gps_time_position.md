@@ -21,7 +21,7 @@ The GNSS subsystem provides Stratum-1 time synchronization and precision geograp
 - **WiFi LoRa 32 V4 (`BOARD_HAS_GNSS_PPS 1`)**:
   - Active hardware 1PPS trace routed to GPIO 41 on the SH1.25-8P GNSS connector.
 - **Dynamic Fallback**:
-  - If 1PPS is disconnected or disabled in `config.ini` (`enable_pps = false`), the time discipline engine automatically falls back to software NMEA delay compensation.
+  - If no 1PPS pulse is present or the last pulse is stale (> 1.5s old), the time discipline engine automatically falls back to software NMEA delay compensation (60 ms offset).
 
 ---
 
@@ -31,31 +31,31 @@ The GNSS subsystem is partitioned into modular, decoupled layers:
 
 ### 1. NMEA Protocol Parser (`nmea_parser.c`)
 - Stream-based parser validating NMEA-0183 checksums.
-- Evaluates `$GNRMC`, `$GNGGA`, `$GPRMC`, and `$GPGGA` sentences.
+- Evaluates `$GNRMC`, `$GPRMC`, `$GNZDA`, `$GPZDA`, `$GNGGA`, and `$GPGGA` sentences.
 - Extracts UTC timestamp (year, month, day, hour, minute, second), satellite count, 3D fix quality, altitude, and geographic coordinates (degrees × 10⁷).
 
 ### 2. Low-Level Serial Driver (`gnss_driver.c`)
-- Manages the ESP-IDF UART ring buffer and reset sequencing.
-- Handles optional raw NMEA USB pass-through: when `usb_nmea_output = true` in `config.ini`, system logs are muted (`esp_log_level_set("*", ESP_LOG_NONE)`) and incoming NMEA strings are streamed directly to `usb_serial_jtag` for diagnostic software (e.g. GPSD, u-center).
+- Manages the ESP-IDF UART ring buffer, `Vext` power-on, and hardware reset sequencing.
 
 ### 3. Dedicated Background Task (`gnss_task.c`)
 - Runs as an independent FreeRTOS task pinned to Core 1.
 - Continuously ingests UART stream bytes, feeds the NMEA parser, and notifies the time synchronization engine when a complete sentence arrives.
+- Handles optional raw NMEA USB pass-through: when `[device] usb_nmea_output = true` in `config.ini`, system logs are muted in `main.c` (`esp_log_level_set("*", ESP_LOG_NONE)`) and incoming NMEA sentences are streamed directly to `stdout` (`usb_serial_jtag`) for diagnostic software (e.g. GPSD, Chrony, u-center).
 
 ### 4. Precision Time Synchronization Engine (`time_sync.c`)
-- Combines NMEA time with hardware PPS interrupts (or sentence rollover fallback).
-- Disciplines system time (`settimeofday()`) with smoothed top-of-second epoch timestamps.
-- Tracks lock state:
-  - `has_time`: Valid UTC time received from GNSS constellation.
+- Configures the 1PPS GPIO ISR and combines NMEA time with hardware 1PPS interrupts (or automatic 60 ms NMEA fallback).
+- Disciplines system time (`settimeofday()`) with top-of-second epoch timestamps.
+- Tracks lock state in `gnss_status_t`:
+  - `fix_valid`: Valid UTC time received from GNSS constellation.
+  - `pps_synced`: Actively disciplined to hardware 1PPS rising edge.
   - `has_pos`: Valid 2D/3D fix with geographic coordinates.
-  - `locked`: Valid top-of-second discipline active (Stratum-1 status declared).
 
 ---
 
 ## Public APIs
 
-- `gnss_driver_init(void)`: Configures UART, reset line, and PPS ISR (if routed).
+- `gnss_driver_init(void)`: Configures UART1, `PIN_VEXT_CTRL`, and UC6580 reset sequence.
 - `gnss_task_start(void)`: Launches background GNSS parsing task.
-- `time_sync_init(void)`: Initializes system clock discipline state.
-- `time_sync_get_status(gnss_status_t *out_status)`: Retrieves current fix status, satellite count, coordinates, and lock condition.
-- `time_sync_get_time(struct timeval *tv)`: Returns disciplined UTC time with microsecond resolution.
+- `time_sync_init(void)`: Initializes synchronization mutex and hardware 1PPS GPIO ISR.
+- `time_sync_get_status(gnss_status_t *out_status)`: Retrieves current fix status, satellite count, coordinates, and lock condition (returns `true` when locked within the last 5s).
+- `time_sync_is_synchronized(void)` / `time_sync_is_pps_locked(void)`: Convenience lock-state queries; system time is read via standard `gettimeofday()`.

@@ -8,9 +8,9 @@ The power management subsystem handles battery voltage monitoring, USB power pre
 ## Hardware Interface & Electrical Architecture
 
 ### 1. Supported Hardware Platforms
-- **Heltec Wireless Tracker v1.1**: ESP32-S3, ST7735 0.96" TFT, UC6580 GNSS, SX1262 LoRa.
-- **Heltec Wireless Tracker v2**: Adds active GNSS PPS routing and RF Front-End Module (FEM) PA (`PIN_PA_CSD` GPIO 4, `PIN_PA_CPS` GPIO 46).
-- **Heltec WiFi LoRa 32 V4**: ESP32-S3, SSD1306 0.96" OLED (I2C), SX1262 LoRa with FEM PA (`PIN_PA_CSD` GPIO 7), external GNSS connector with PPS.
+- **Heltec Wireless Tracker v1.1**: ESP32-S3FN8, ST7735 0.96" TFT, UC6580 GNSS with active 1PPS (GPIO 36), SX1262 LoRa, TP4054 battery charger.
+- **Heltec Wireless Tracker v2**: Adds RF Front-End Module (FEM) PA (`PIN_PA_CSD` GPIO 4, `PIN_PA_CPS` GPIO 46), upgraded GNSS LNA, solar input, and CN3165 battery charger.
+- **Heltec WiFi LoRa 32 V4** *(Planned)*: ESP32-S3R2, SSD1315 0.96" OLED (I2C, driver not yet implemented), SX1262 LoRa with FEM PA (`PIN_PA_CSD` GPIO 7), external GNSS connector with PPS.
 
 ### 2. Battery ADC & Gated Voltage Divider
 - **ADC Input Pin**: ESP32-S3 internal ADC1 Channel 0 (`PIN_VBAT_ADC` / GPIO 1) connected to a 4.9:1 resistive divider (390 kΩ / 100 kΩ).
@@ -27,7 +27,7 @@ The power management subsystem handles battery voltage monitoring, USB power pre
 - Controlled via `PIN_VEXT_CTRL` (GPIO 3 on Tracker v1.1/v2; GPIO 36 on WiFi LoRa 32 V4), active HIGH.
 - Supplies power to the GNSS receiver and display backlight. Cut during deep sleep to reduce sleep current to single-digit microamps.
 
-### 4. Onboard Battery Charger (TP4054 / TP4056)
+### 4. Onboard Battery Charger (TP4054 on v1.1 / CN3165 on v2)
 - Linear constant-current / constant-voltage (CC/CV) LiPo charger powered directly from the USB 5V rail.
 - Pulls up to **500 mA** during bulk constant-current charging.
 - Shares the 5V bus with the 3.3V LDO supplying the ESP32-S3, GNSS receiver, and display. Simultaneous high Wi-Fi transmit power (~400 mA peaks) and charger current (~500 mA) will sag weak USB rails (500 mA USB 2.0 host ports) unless dynamically managed.
@@ -103,7 +103,7 @@ To prevent USB rail collapse and brownouts caused by simultaneous charging curre
    - **Discharging Battery Mid-Range (3.65V ≤ Vbat < 3.75V on battery)**:
      - Wi-Fi operates at **15 dBm (~31 mW / 60 units)**.
 3. **LoRa Transmit Power**:
-   - SX1262 LoRa emissions remain at full **22 dBm (160 mW)**. Time beacon packets are small (< 64 bytes), brief (< 100 ms airtime), and strictly duty-cycled (once every 60 seconds), keeping average power drain negligible.
+   - SX1262 LoRa emissions default to **22 dBm (160 mW)** (configurable `0–22 dBm` via `[meshtastic] tx_power`). Time beacon packets are small (< 64 bytes), brief (< 100 ms airtime), and strictly duty-cycled (once every 60 seconds), keeping average power drain negligible.
 
 ---
 

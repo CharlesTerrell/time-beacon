@@ -26,15 +26,15 @@ The BLE subsystem provides standard Bluetooth SIG Current Time Service (CTS) bro
 - **Service UUID**: `0x180A` (`BLE_SVC_DIS_UUID16`)
 - **Characteristics**:
   - `0x2A24`: Model Number String (`"Wireless Tracker"`)
-  - `0x2A29`: Manufacturer Name String (`"Heltec"`)
-  - `0x2A26`: Firmware Revision String
+  - `0x2A29`: Manufacturer Name String (`"Heltec Automation"`)
+  - `0x2A26`: Firmware Revision String (`"1.0.0"`)
 
 ### 3. Battery Service (BAS) - Standard SIG
 - **Service UUID**: `0x180F` (`BLE_SVC_BAS_UUID16`)
 - **Battery Level Characteristic**: `0x2A19`
   - **Permissions**: Read, Notify
   - **Payload**: 1-byte battery percentage (0–100%)
-  - **Configuration**: Enabled via `enable_battery = true` under `[ble]` in `config.ini`. When enabled, the BAS UUID is included in GAP advertising packets.
+  - **Configuration**: Enabled whenever `[ble] enabled = true` in `config.ini`. The BAS UUID is included in GAP advertising packets alongside CTS.
 
 ### 4. Power & Battery Telemetry Service - Custom
 - **Service UUID**: `0xFFE0`
@@ -52,7 +52,7 @@ The BLE subsystem provides standard Bluetooth SIG Current Time Service (CTS) bro
 1. **Advertising Parameters**:
    - Device Name: Configurable via `node_name` in `config.ini` (default: `TimeBeacon`).
    - Flags: `BLE_HS_ADV_F_DISC_GEN | BLE_HS_ADV_F_BREDR_UNSUP`.
-   - Advertises CTS UUID `0x1805` (and BAS UUID `0x180F` if `enable_ble_battery` is active).
+   - Advertises CTS UUID `0x1805` and BAS UUID `0x180F`.
 2. **Read Requests**:
    - When a client reads `0x2A2B`, the callback reads system time disciplined by GNSS, breaks down UTC year/month/day/hour/min/sec, computes the 1/256-second sub-second fraction, and responds with the 10-byte struct.
 3. **Telemetry Notifications**:

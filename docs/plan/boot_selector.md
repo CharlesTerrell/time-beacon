@@ -15,7 +15,7 @@ The Boot Selector subsystem manages device boot-time mode selection, user input 
      - If USB power is present or battery connector is unpopulated, boot proceeds unconditionally.
 
 2. **2.5-Second Interactive Prompt**:
-   - At power-on or reset, the display renders an interactive 2.5-second countdown prompt (`Hold PRG for Config Mode`).
+   - At power-on or reset, the display renders an interactive 2.5-second countdown prompt (`Press USER btn / for USB Config...`).
    - The ESP32-S3 polls `PIN_USER_BTN` (GPIO 0, active LOW with internal pull-up) every 100 ms.
    - **Button Pressed**: Device diverts into **USB Flash Drive Configuration Mode**.
    - **Timeout (No Press)**: Device proceeds directly to **Stratum-1 Time Server Mode**.
@@ -41,16 +41,15 @@ When the countdown expires without button intervention:
 
 ### 2. USB Flash Drive Configuration Mode
 Triggered by holding the `USER` button during the 2.5-second boot prompt:
-- **Display UI**: Renders `USB CONFIG MODE` with instructions to edit `config.ini` on the host PC and press PRG to exit.
+- **Display UI**: Renders `USB CONFIG MODE` with instructions to edit `config.ini` on the host PC and tap `USER` to exit.
 - **Mass Storage Device (MSC)**:
   - Mounts the internal wear-levelled FATFS partition (`/storage`) as a USB Mass Storage drive using ESP TinyUSB.
   - If `config.ini` does not exist, automatically creates a default template with documented parameters.
   - The drive mounts natively on Windows, macOS, and Linux without requiring custom drivers.
 - **Clean Exit & PHY Handoff**:
-  - The loop monitors `PIN_USER_BTN` for exit request or host software unmount.
-  - On exit, `usb_msc` cleanly flushes and unmounts FATFS (`esp_vfs_fat_spiflash_unmount_rw_wl`).
-  - Uninstalls TinyUSB stack (`tinyusb_driver_uninstall`).
-  - Restores USB Serial/JTAG PHY routing to prevent bus hang or lost debug output.
+  - The loop polls `PIN_USER_BTN` for an exit press.
+  - On exit, `usb_msc` deletes the TinyUSB MSC storage handle (`tinyusb_msc_delete_storage`), uninstalls TinyUSB (`tinyusb_driver_uninstall`), and unmounts wear-levelling (`wl_unmount`).
+  - Restores USB Serial/JTAG PHY routing (`usb_new_phy`) to prevent bus hang or lost debug output.
   - Executes `esp_restart()` to boot cleanly into Stratum-1 Time Server Mode with updated configuration.
 
 ---
