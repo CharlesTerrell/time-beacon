@@ -21,15 +21,15 @@ It runs at full power from USB, but intelligently manages power draw when runnin
 
 ## Why?
 
-In tne early 2000s I worked at a corporate data center. My team installed lots of network security devices, giving each a connection to a segregated LAN for control and telemetry. The LAN also had servers for administration and monitoring, and a remote access terminal wired in near my desk. Pretty cool, right?
+In the early 2000s I worked at a corporate data center. My team installed lots of network security devices, giving each a connection to a segregated LAN for control and telemetry. The LAN also had servers for administration and monitoring, and a remote access terminal wired in near my desk. Pretty cool, right?
 
 Soon we ran into a big problem: The things on this LAN all had different rates of clock drift. Surprisingly quickly they would get so far out of sync, logins from my terminal would fail due to handshake timing. Log data got noticeably out of alignment. Eventually we had to poke a hole in a firewall so a Windows 2000 server could reach NTP upstream. It then ran its own NTP server for the rest of the LAN. Embarrassing and a little scary - this was back when new Windows worms rampaged across corporate America every few weeks.
 
 In the years since then I've occasionally thought it would be nice to have accurate time without reliable internet access. But now we can do it! A cheap ESP32 board (currently $30-$40), some firmware, and a reasonably unobstructed sky (it works indoors for me) can provide time service more than accurate enough for system logs and authentication.
 
-The primary use case for this firmware is NTP over WiFi in a homelab or low-security workplace. BLE and Meshtastic are available for IoT devices that lack battery-backed clocks; Meshtastic is disabled by default to prevent unintentional radio traffic. For more secure environments (like my former employer) you'll have to disable all radio transmisson services, enable NMEA over USB, and plug it into a computer with a data-capable USB cable and compatible NTP server software.
+The primary use case for this firmware is NTP over WiFi in a homelab or low-security workplace. BLE and Meshtastic are available for IoT devices that lack battery-backed clocks; Meshtastic is disabled by default to prevent unintentional radio traffic. For more secure environments (like my former employer) you'll have to disable all radio transmission services, enable NMEA over USB, and plug it into a computer with a data-capable USB cable and compatible NTP server software.
 
-IMPORTANT: This firmware and the devices it runs on have been NOT certified for use in safety-critical environments! It especially has not been certified for aviation, nuclear power, hospitals, armed forces, etc. Obtaining such certification would probably require a full rewrite with a much higher budget, and most likely would target a different circuit board too. This is a hobbyist project intended to bring accurate time sync to the masses.
+IMPORTANT: This firmware and the devices it runs on have NOT been certified for use in safety-critical environments! It especially has not been certified for aviation, nuclear power, hospitals, armed forces, etc. Obtaining such certification would probably require a full rewrite with a much higher budget, and most likely would target a different circuit board too. This is a hobbyist project intended to bring accurate time sync to the masses.
 
 ---
 
@@ -39,7 +39,7 @@ Time Beacon firmware operates as a **Stratum-1 Reference Clock**. Disciplined by
 
 1. **Wi-Fi NTP Server**: RFC 5905 NTPv4 / RFC 4330 SNTP server on UDP port 123 (DHCP or static IP, modem sleep, dynamic TX power scaling).
 2. **Bluetooth Low Energy (BLE)**: SIG Current Time Service (CTS `0x1805` / `0x2A2B`, 1/256s precision), Battery Service (BAS `0x180F`), Device Information Service (DIS `0x180A`), and 4-byte power telemetry (`0xFFE0`).
-3. **Meshtastic LoRa Beacons**: Alternating 2-phase time sync (even minutes: LongFast at 906.875 MHz; odd minutes: MediumFast at 913.125 MHz). Broadcasts a 3-packet suite (`POSITION_APP` with privacy fuzzing, `NODEINFO_APP`, and `TELEMETRY_APP`), letting off-grid nodes sync clocks without GPS or internet.
+3. **Meshtastic LoRa Beacons**: Alternating 2-phase time sync (60-second cycles alternating LongFast at 906.875 MHz and MediumFast at 913.125 MHz on US915). Broadcasts a 3-packet suite (`POSITION_APP` with privacy fuzzing, `NODEINFO_APP`, and `TELEMETRY_APP`), letting off-grid nodes sync clocks without GPS or internet.
 4. **NMEA over USB**: Outputs raw NMEA data through a virtual console.
 
 Configuration is done via text file using USB mass storage (flash drive) emulation.
@@ -49,11 +49,11 @@ Configuration is done via text file using USB mass storage (flash drive) emulati
 ## Supported Hardware
 
 - **Heltec Wireless Tracker v1.1**: ESP32-S3FN8, UC6580 GNSS, SX1262 LoRa, ST7735 0.96" SPI TFT (80x160), active 1PPS GPIO 36 interrupt discipline.
-- **Heltec Wireless Tracker v2**: Adds RF Front-End Module (FEM PA).
-- **Heltec WiFi LoRa 32 V4** *(Experimental)*: ESP32-S3, SSD1306 0.96" I2C OLED (128x64), SX1262 LoRa with FEM PA, external GNSS header with 1PPS interrupt (select in `idf.py menuconfig`).
+- **Heltec Wireless Tracker v2**: Adds RF Front-End Module (FEM PA, up to 28 dBm), upgraded GNSS LNA, solar input, and CN3165 charging IC.
+- **Heltec WiFi LoRa 32 V4** *(Planned / In Progress)*: ESP32-S3R2, SSD1315 (SSD1306-compatible) 0.96" I2C OLED (128x64), SX1262 LoRa with FEM PA, external GNSS header with 1PPS interrupt (board pinout defined; I2C OLED driver not yet implemented).
 - **Other ESP32 Boards** if equipped with similar hardware; some amount of porting could be necessary.
 
-NOTE: This has has been tested on real hardware only with Tracker v1.1 so far. I intend to aquire a v2 board in the near future. If you have another kind of board that you would like to use, please be prepared to help with pinouts, specs, and testing.
+NOTE: This has been tested on real hardware only with Tracker v1.1 so far. I intend to acquire a v2 board in the near future. If you have another kind of board that you would like to use, please be prepared to help with pinouts, specs, and testing.
 
 ---
 
@@ -71,7 +71,7 @@ Install Time Beacon directly from your browser using Web Serial (requires **Goog
 ---
 
 ### Installing Pre-Compiled Binaries (single-file flash)
-Pre-merged firmware binaries are published for every build under **[GitHub Releases](https://github.com/CharlesTerrell/time-beacon/releases)**:
+Pre-merged firmware binaries are published for tagged releases and nightly builds under **[GitHub Releases](https://github.com/CharlesTerrell/time-beacon/releases)**:
 
 - **`time-beacon-heltec-wireless-tracker-<version>.<build_id>.factory.bin`**: Heltec Wireless Tracker v1.1
 - **`time-beacon-heltec-wireless-tracker-v2-<version>.<build_id>.factory.bin`**: Heltec Wireless Tracker v2
@@ -89,7 +89,7 @@ Each `.factory.bin` file contains the complete image (bootloader, partition tabl
 
 ### Building From Source (for developers)
 
-**NOTE**: Building from source should work in most unix-like environments, but it was developed and tested on Linux - specifically the latest Ubuntu. Please report success/failure if you try it with a different OS or toolchain.
+NOTE: Building from source should work in most unix-like environments, but it was developed and tested on Linux - specifically the latest Ubuntu. Please report success/failure if you try it with a different OS or toolchain.
 
 #### 1. Prerequisites
 - Linux (or similar) development environment
@@ -163,7 +163,7 @@ bluetooth = true              ; Enable BLE Current Time Service (CTS 0x1805)
 meshtastic = false            ; Enable LoRa Meshtastic POSITION & TELEMETRY broadcasts
 position_precision = 18       ; Meshtastic position precision (18 = ~90m fuzzy privacy, 32 = exact)
 ble_battery = true            ; Standard BLE Battery Service (BAS 0x180F) telemetry
-lora_power = true             ; LoRa power telemetry broadcast (battery & solar bus mV)
+lora_power = true             ; LoRa power telemetry broadcast (battery % & voltage)
 
 [lora]
 lora_freq = 906875000         ; LoRa carrier frequency in Hz (default: regional plan for country)
@@ -177,7 +177,7 @@ ssid = MyNetwork              ; 2.4 GHz Wi-Fi network SSID
 password = SecretKey          ; Wi-Fi WPA2/WPA3 passphrase
 
 [network]
-dhcp = true                   ; true = dynamic IP from router; false = static IP below
+dhcp = false                  ; true = dynamic IP from router; false = static IP below (default)
 ip = 192.168.1.200            ; Static IP address (active when dhcp = false)
 gateway = 192.168.1.1         ; Static gateway
 netmask = 255.255.255.0       ; Static subnet mask
@@ -188,7 +188,7 @@ For alternative section and key aliases accepted by the parser, see [Boot Select
 
 ### Runtime **USER** Button
 - **Short Press (Screen Sleeping)**: Wakes backlight.
-- **Short Press (Screen Awake)**: Toggles display orientation 180° and saves state.
+- **Short Press (Screen Awake)**: Toggles display orientation 180° for the current session (to persist across reboots, set `flip = true` under `[display]` in `config.ini`).
 
 ---
 
@@ -197,9 +197,9 @@ For alternative section and key aliases accepted by the parser, see [Boot Select
 ### Power Management & Brownout Protection
 - **Brownout Safeguards**: Hardware brownout reset disabled in Kconfig (`# CONFIG_ESP_BROWNOUT_DET is not set`) and early runtime (`esp_brownout_disable()`) to prevent boot loops on weak 500 mA USB ports and charging transients. Wi-Fi PHY calibration cached in NVS.
 - **Dynamic Wi-Fi TX Scaling**:
-  - Depleted battery (< 3.65V): Throttled to **13 dBm** (~20 mW) to preserve TP4054 charge current.
-  - Actively charging (< 4.10V): Capped at **15 dBm** (~31 mW) to avoid 5V rail sag on 500 mA ports.
-  - Pure USB or fully charged (≥ 4.10V): Full **18 dBm** (~63 mW) for maximum range.
+  - Depleted battery (< 3.65V): Throttled to **13 dBm** (~20 mW) to preserve battery charger current (TP4054 on v1.1 / CN3165 on v2).
+  - Actively charging on USB (< 4.10V) or mid-low battery (3.65V–3.75V): Capped at **15 dBm** (~31 mW) to avoid 5V rail sag on 500 mA ports.
+  - Pure USB, charged USB (≥ 4.10V), or healthy battery (≥ 3.75V): Full **18 dBm** (~63 mW) for maximum range.
 - **Gated Battery Divider**: Active-high `PIN_VBAT_CTRL` gate eliminates parasitic drain; 8-sample variance filter detects open battery ports.
 - **Multi-Tier Sleep Protection**:
   - Early boot: 60s deep sleep if battery ≤ 3.25V without USB power.
@@ -208,10 +208,10 @@ For alternative section and key aliases accepted by the parser, see [Boot Select
 - **Status LED PWM**: Breathing pulse during display sleep (0–100% configurable peak duty); 100 ms flash on critical battery.
 
 ### Resource Footprint (ESP32-S3)
-- **Flash Storage**: **1.16 MB** (~1,185 KB) in 3.0 MB app partition (**38.6% used**).
-- **Static RAM**: **~187 KB** total (68 KB DRAM + 117 KB IRAM).
-- **Runtime Free Heap**: **~325 KB free** of 512 KB internal SRAM for network sockets and buffers.
-- **Static Allocation**: Zero runtime `malloc` in loops, packet engines, or ISRs.
+- **Flash Storage**: **1.16 MiB** (~1,185 KiB) in 3.0 MiB app partition (**38.6% used**).
+- **Static RAM**: **~185 KiB** total (~68 KiB DRAM + ~117 KiB IRAM).
+- **Remaining Internal SRAM (Link-Time)**: **~165 KiB** (`DIRAM`) remaining before runtime task stacks, Wi-Fi/BLE, and lwIP buffers are allocated (of ~350 KiB linkable SRAM after cache/ROM reservations).
+- **Runtime Memory Discipline**: Zero `malloc` calls in application loops, packet engines, or ISRs (FreeRTOS tasks/drivers allocate at startup; underlying Wi-Fi/lwIP/NimBLE stacks manage their own internal pools).
 
 ---
 
